@@ -139,9 +139,21 @@ def sysinfo(device):
                   "gpu_driver=@(Get-CimInstance Win32_VideoController|ForEach-Object{\"$($_.Name) $($_.DriverVersion)\"})}|ConvertTo-Json -Compress")
             out = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True, timeout=60).stdout
             info.update(json.loads(out))
+            info["microcode"] = win_microcode(info.get("microcode", ""))
     except Exception as e:
         info["sysinfo_error"] = repr(e)
     return info
+
+
+def win_microcode(text):
+    """Registry 'Update Revision' bytes ('1c 01 00 00', little-endian) -> '0x11c', as Linux prints it."""
+    try:
+        rev = int.from_bytes(bytes.fromhex(text.replace(" ", "")), "little")
+    except (AttributeError, ValueError):
+        return text
+    if rev >> 32 and not rev & 0xFFFFFFFF:      # 8-byte form keeps the revision in the upper half
+        rev >>= 32
+    return hex(rev) if rev else text
 
 
 # ---------------------------------------------------------------- run log

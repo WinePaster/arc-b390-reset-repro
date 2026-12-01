@@ -2,7 +2,7 @@
 
 **English** | [繁體中文](README.zh-TW.md)
 
-**Validated on Linux only so far: see "Status" at the bottom.**
+**The reset path is validated on Linux only so far: see "Status" at the bottom.**
 
 One laptop with a Core Ultra X7 358H (Arc B390 integrated graphics) hard-resets when two
 programs run AI inference on the integrated GPU at the same time. No blue screen, no kernel
@@ -124,13 +124,22 @@ are not safe controls.
   in public models and one public audio clip. On the original machine, on Linux (2026-12-01),
   **it went down in 5 runs out of 6**: both workloads after 59 s, 150 s and 177 s, Whisper
   alone after 167 s and 19 s. LLM alone ran the full 20 minutes. All five left the same
-  firmware record (`0xBA00000008270402`). It has not been run on Windows yet.
+  firmware record (`0xBA00000008270402`). On the original machine it has not been run on
+  Windows yet.
+- **A second machine did not reset.** A VAIO VJS4R2 with the same CPU (Windows 11, graphics
+  driver 32.0.101.9175, microcode 0x11C) ran both workloads for the full 20 minutes on
+  2026-12-01. That is one run, and the load was not equal: it handled about 3.3 Whisper
+  requests per second, the original machine about 8.7. So it does not settle "one bad unit
+  or the platform" yet.
 - Microcode does not fix it: the 177 s and 19 s runs were with Intel microcode 0x11D
   (released 2026-11-10) loaded by Linux; the others were with 0x11C.
 - `uv run repro.py` was checked on the CPU device only. The rest of the Linux path was
   checked end to end on the GPU with the 19 s run: reset, run the script again, and the
   result block came out with the decoded firmware record attached.
-- The Windows path of `repro.py` (system info collection) has not been run on Windows.
+- The Windows path of `repro.py` has run once (the second machine above): the full 20 minutes
+  and the result block. That run printed the microcode as raw bytes (`1c 01 00 00`, which is
+  0x11C); this is fixed, and the fix has not been run on Windows yet. Reset, then run again,
+  has not been exercised on Windows.
 - `get-whea.ps1` has never been run. The records are confirmed to live in the `Microsoft-Windows-Kernel-WHEA/Errors` log (not in System / WHEA-Logger), which the script reads, but the script itself is untested. On the original machine it should find 32 fatal records.
 - The result is probabilistic. One clean 20-minute run does not prove a machine is unaffected.
 
