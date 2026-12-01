@@ -1,5 +1,7 @@
 # Does your Panther Lake laptop reset under dual GPU inference?
 
+**English** | [繁體中文](README.zh-TW.md)
+
 **Validated on Linux only so far: see "Status" at the bottom.**
 
 One laptop with a Core Ultra X7 358H (Arc B390 integrated graphics) hard-resets when two
