@@ -6,7 +6,7 @@
 
 One laptop with a Core Ultra X7 358H (Arc B390 integrated graphics) hard-resets when two
 programs run AI inference on the integrated GPU at the same time. No blue screen, no kernel
-message: the machine just restarts. It has happened 38 times, on Windows and on Linux, with
+message: the machine just restarts. It has happened 39 times, on Windows and on Linux, with
 three different GPU software stacks. Three times it happened with only one program on the GPU. Every time the firmware leaves the same machine-check
 record behind (MC bank 4, status `0xBA00000008270402`).
 
@@ -53,7 +53,7 @@ Either way, please paste the result block into
 [an issue](https://github.com/WinePaster/arc-b390-reset-repro/issues/new). A "no reset" result
 is as useful as a reset.
 
-This is the block from the original machine's latest run (Whisper alone, 2026-12-01):
+This is a block from the original machine (Whisper alone, 2026-12-01):
 
 ```
 === igpu dual-load test result ===
@@ -121,18 +121,40 @@ are not safe controls.
 ## Status
 
 - The original failure was seen with a private LLM export and private audio. This kit swaps
-  in public models and one public audio clip. On the original machine, on Linux (2026-12-01),
-  **it went down in 5 runs out of 6**: both workloads after 59 s, 150 s and 177 s, Whisper
-  alone after 167 s and 19 s. LLM alone ran the full 20 minutes. All five left the same
-  firmware record (`0xBA00000008270402`). On the original machine it has not been run on
-  Windows yet.
+  in public models and one public audio clip. On the original machine, on Linux, at the
+  default power limits (2026-12-01), **it went down in 5 runs out of 6**: both workloads
+  after 59 s, 150 s and 177 s, Whisper alone after 167 s and 19 s. LLM alone ran the full
+  20 minutes. All five left the same firmware record (`0xBA00000008270402`). On the original
+  machine it has not been run on Windows yet.
+- **Lowering the package power limit far enough stopped it, once.** Same machine, both
+  workloads, 2026-12-02, limits set through the Linux powercap interface (the defaults are
+  PL1 48 W, PL2 65 W):
+  - PL1 = PL2 = 30 W: went down after 172 s, same firmware record. The limit held (package
+    power averaged 30.0 W) and the load was unchanged (247 LLM and 1477 Whisper requests,
+    against 247 and 1507 in the 177 s run without a limit).
+  - PL1 = 20 W, PL2 = 25 W: **ran the full 20 minutes**, 1506 LLM and 8388 Whisper requests.
+    That is 98% of the LLM rate and 82% of the Whisper rate, and more than five times the
+    requests of any two-workload run that went down.
+
+  What differed between the two, besides package power (30.0 W against 20.2 W average): the
+  GPU reached its maximum frequency (2500 MHz) in 15% of the samples at 30 W and never at
+  20 / 25 W (it peaked at 2300 MHz); GPU power averaged 13.6 W against 10.0 W; CPU core power
+  10.6 W against 4.6 W. In the earlier runs without a limit the GPU sat at 2500 MHz the whole
+  time. One run each, so this is a lead, not a conclusion: it points at the operating point
+  (GPU frequency / voltage or package power), not at the amount of work.
 - **A second machine did not reset.** A VAIO VJS4R2 with the same CPU (Windows 11, graphics
-  driver 32.0.101.9175, microcode 0x11C) ran both workloads for the full 20 minutes on
-  2026-12-01. That is one run, and the load was not equal: it handled about 3.3 Whisper
-  requests per second, the original machine about 8.7. So it does not settle "one bad unit
-  or the platform" yet.
-- Microcode does not fix it: the 177 s and 19 s runs were with Intel microcode 0x11D
-  (released 2026-11-10) loaded by Linux; the others were with 0x11C.
+  driver 32.0.101.9175, microcode 0x11C) ran both workloads for the full 20 minutes twice.
+  The faster of the two runs, in the Windows performance power mode, finished with 1458 LLM
+  and 6225 Whisper requests: about 95% of the original machine's LLM rate and about 60% of
+  its Whisper rate (5.3 Whisper requests per second against 8.7). Whisper alone, the fastest
+  trigger on the original machine, has not been run on it yet.
+  This does not settle "one bad unit or the platform". It is a different vendor and a
+  different OS, and its Whisper rate is below the 7.1 per second at which the original
+  machine itself survived with the power limit lowered. So the second machine may simply be
+  running at a lower operating point; its GPU frequency and package power during the run
+  were not recorded.
+- Microcode does not fix it: the 177 s and 19 s runs and both power-limit runs were with
+  Intel microcode 0x11D (released 2026-11-10) loaded by Linux; the others were with 0x11C.
 - `uv run repro.py` was checked on the CPU device only. The rest of the Linux path was
   checked end to end on the GPU with the 19 s run: reset, run the script again, and the
   result block came out with the decoded firmware record attached.
